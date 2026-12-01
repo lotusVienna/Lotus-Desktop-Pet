@@ -1,1 +1,53 @@
+name: Build and release Windows app
 
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore src/LotusDesktopPet/LotusDesktopPet.csproj
+
+      - name: Build
+        run: dotnet build src/LotusDesktopPet/LotusDesktopPet.csproj -c Release --no-restore
+
+      - name: Publish self-contained Windows x64 app
+        shell: pwsh
+        run: dotnet publish src/LotusDesktopPet/LotusDesktopPet.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish/win-x64
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LotusDesktopPet-win-x64
+          path: publish/win-x64/*
+          if-no-files-found: error
+
+      - name: Package release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path release -Force | Out-Null
+          Compress-Archive -Path 'publish/win-x64/*' -DestinationPath 'release/LotusDesktopPet-win-x64.zip' -Force
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release/LotusDesktopPet-win-x64.zip
