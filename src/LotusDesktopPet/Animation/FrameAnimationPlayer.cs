@@ -1,4 +1,4 @@
-using System.Windows.Controls;
+using WpfImage = System.Windows.Controls.Image;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
@@ -7,7 +7,7 @@ namespace LotusDesktopPet.Animation;
 /// <summary>Character-agnostic WPF PNG sequence player with deterministic manifest ordering.</summary>
 public sealed class FrameAnimationPlayer : IDisposable
 {
-    private readonly Image _target;
+    private readonly WpfImage _target;
     private readonly DispatcherTimer _timer;
     private readonly Dictionary<string, BitmapImage[]> _cache = new(StringComparer.OrdinalIgnoreCase);
     private BitmapImage[] _frames = [];
@@ -16,7 +16,7 @@ public sealed class FrameAnimationPlayer : IDisposable
     private int _index;
     private bool _disposed;
 
-    public FrameAnimationPlayer(Image target)
+    public FrameAnimationPlayer(WpfImage target)
     {
         _target = target;
         _timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(125) };

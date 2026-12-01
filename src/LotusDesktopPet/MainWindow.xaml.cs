@@ -5,6 +5,8 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
+using WpfMouseEventArgs = System.Windows.Input.MouseEventArgs;
+using WpfPoint = System.Windows.Point;
 using LotusDesktopPet.Animation;
 using LotusDesktopPet.Characters;
 using LotusDesktopPet.Models;
@@ -31,7 +33,7 @@ public partial class MainWindow : Window
     private FrameAnimationPlayer? _player;
     private bool _oneShot;
     private bool _dragCandidate;
-    private Point _dragStart;
+    private WpfPoint _dragStart;
     private int _patCount;
 
     private static readonly string[] IdleWords =
@@ -221,7 +223,7 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void Pet_MouseMove(object sender, MouseEventArgs e)
+    private void Pet_MouseMove(object sender, WpfMouseEventArgs e)
     {
         if (!_dragCandidate || e.LeftButton != MouseButtonState.Pressed) return;
         var current = e.GetPosition(this);
