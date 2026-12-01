@@ -21,29 +21,58 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      # Locate the project instead of assuming the repository was uploaded
+      # with a particular folder nesting level.
+      - name: Locate project
+        shell: pwsh
+        run: |
+          $projects = @(Get-ChildItem -Path $env:GITHUB_WORKSPACE -Filter 'LotusDesktopPet.csproj' -File -Recurse |
+            Where-Object { $_.FullName -notmatch '[\\/](bin|obj|publish)[\\/]' })
+
+          if ($projects.Count -ne 1) {
+            Write-Host "Expected exactly one LotusDesktopPet.csproj; found $($projects.Count)."
+            Write-Host "Repository files:"
+            Get-ChildItem -Path $env:GITHUB_WORKSPACE -Force -Recurse |
+              Select-Object -ExpandProperty FullName
+            throw "Could not uniquely locate LotusDesktopPet.csproj."
+          }
+
+          $projectFile = $projects[0].FullName
+          Write-Host "Using project: $projectFile"
+          "PROJECT_FILE=$projectFile" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Restore
-        run: dotnet restore src/LotusDesktopPet/LotusDesktopPet.csproj
+        run: dotnet restore "$env:PROJECT_FILE"
 
       - name: Build
-        run: dotnet build src/LotusDesktopPet/LotusDesktopPet.csproj -c Release --no-restore
+        run: dotnet build "$env:PROJECT_FILE" -c Release --no-restore
 
       - name: Publish self-contained Windows x64 app
         shell: pwsh
-        run: dotnet publish src/LotusDesktopPet/LotusDesktopPet.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish/win-x64
+        run: |
+          dotnet publish "$env:PROJECT_FILE" `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=false `
+            -o publish/win-x64
+
+      - name: Package Windows x64 ZIP
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'publish/win-x64/LotusDesktopPet.exe')) {
+            throw "Publish output is missing LotusDesktopPet.exe."
+          }
+          New-Item -ItemType Directory -Path release -Force | Out-Null
+          Compress-Archive -Path 'publish/win-x64/*' `
+            -DestinationPath 'release/LotusDesktopPet-win-x64.zip' -Force
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: LotusDesktopPet-win-x64
-          path: publish/win-x64/*
+          path: release/LotusDesktopPet-win-x64.zip
           if-no-files-found: error
-
-      - name: Package release
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path release -Force | Out-Null
-          Compress-Archive -Path 'publish/win-x64/*' -DestinationPath 'release/LotusDesktopPet-win-x64.zip' -Force
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
