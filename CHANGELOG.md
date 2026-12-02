@@ -9,3 +9,27 @@
 - Added one-time migration of settings from the previous LotusYunaraPet local settings folder.
 - Preserved v0.2.2 as the historical source baseline.
 - No new animation actions or live AI provider are claimed in this release.
+
+
+## 2026-12-02 — Build namespace and IO fixes
+
+- Added explicit filesystem and LINQ imports to character discovery, frame playback, and settings persistence.
+- Qualified WPF UI types that can collide with Windows Forms types (`MessageBox`, `Slider`, and `Color`).
+- Preserved the replaceable character-pack architecture and existing workflow.
+
+## 0.1.1 — Desktop interaction and animation refinement
+
+- Replaced timer-driven frame stepping with WPF render-loop synchronization to reduce playback jitter.
+- Cached decoded PNG frames and advanced frames against elapsed time to avoid cumulative timer drift.
+- Increased Yunara idle playback from 8 FPS to 12 FPS; smoothness remains limited by the number and quality of source frames.
+- Reworked mouse dragging to move the transparent desktop window directly while the character is held.
+- Restricted satellite resource languages to Simplified Chinese and added publish-time cleanup for unused language folders.
+- Kept the character-pack architecture so additional characters can be installed later.
+
+## [0.2.0-alpha.1] - 2026-12-02
+### Added
+- Added Yunara pure-2D skeletal rig blueprint (`rig.json`).
+- Added Phase 2 layer-export and idle-animation specification.
+- Added the approved Yunara character design reference.
+### Notes
+- This is a rigging-preparation milestone, not yet a runtime skeletal animation release. Independent transparent layer artwork and the WPF rig renderer remain the next implementation steps.

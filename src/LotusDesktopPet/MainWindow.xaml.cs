@@ -7,6 +7,11 @@ using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 using WpfMouseEventArgs = System.Windows.Input.MouseEventArgs;
 using WpfPoint = System.Windows.Point;
+using WpfMessageBox = System.Windows.MessageBox;
+using WpfMessageBoxButton = System.Windows.MessageBoxButton;
+using WpfMessageBoxImage = System.Windows.MessageBoxImage;
+using WpfSlider = System.Windows.Controls.Slider;
+using WpfColor = System.Windows.Media.Color;
 using LotusDesktopPet.Animation;
 using LotusDesktopPet.Characters;
 using LotusDesktopPet.Models;
@@ -31,9 +36,13 @@ public partial class MainWindow : Window
     private readonly PetSettings _settings;
     private CharacterPack? _currentCharacter;
     private FrameAnimationPlayer? _player;
+    private SkeletalAnimationPlayer? _skeletalPlayer;
+    private UIElement? _dragSurface;
     private bool _oneShot;
     private bool _dragCandidate;
-    private WpfPoint _dragStart;
+    private WpfPoint _dragStartScreen;
+    private WpfPoint _windowStart;
+    private bool _dragged;
     private int _patCount;
 
     private static readonly string[] IdleWords =
@@ -77,6 +86,7 @@ public partial class MainWindow : Window
             _speechTimer.Stop();
             SaveSettings();
             _player?.Dispose();
+            _skeletalPlayer?.Dispose();
             _tray.Visible = false;
             _tray.Dispose();
         };
@@ -86,19 +96,18 @@ public partial class MainWindow : Window
     {
         if (_currentCharacter is null)
         {
-            MessageBox.Show(this,
+            WpfMessageBox.Show(this,
                 "没有找到可用角色素材。请确认 Assets/Characters/<character-id>/character.json 存在。",
-                "Lotus Desktop Pet · 角色素材缺失", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Lotus Desktop Pet · 角色素材缺失", WpfMessageBoxButton.OK, WpfMessageBoxImage.Warning);
             return;
         }
 
         Title = $"Lotus Desktop Pet · {_currentCharacter.DisplayName}";
-        _player = new FrameAnimationPlayer(PetImage);
-        if (!PlayDefaultAnimation())
+        if (!LoadCharacterRenderer())
         {
-            MessageBox.Show(this,
-                $"角色“{_currentCharacter.DisplayName}”没有可播放的默认动画。\n请检查角色配置和 PNG 帧素材。",
-                "Lotus Desktop Pet · 动画素材错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+            WpfMessageBox.Show(this,
+                $"角色“{_currentCharacter.DisplayName}”无法加载。请检查角色素材目录。",
+                "Lotus Desktop Pet · 角色加载错误", WpfMessageBoxButton.OK, WpfMessageBoxImage.Warning);
             return;
         }
 
@@ -106,9 +115,58 @@ public partial class MainWindow : Window
         if (_settings.ShowSpeechBubble) Speak("你好！", 4);
     }
 
+    private bool LoadCharacterRenderer()
+    {
+        _player?.Dispose();
+        _player = null;
+        _skeletalPlayer?.Dispose();
+        _skeletalPlayer = null;
+
+        if (_currentCharacter is null) return false;
+
+        if (string.Equals(_currentCharacter.Manifest.RenderMode, "2d-skeletal", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                PetImage.Visibility = Visibility.Collapsed;
+                PetCanvas.Visibility = Visibility.Visible;
+                _skeletalPlayer = new SkeletalAnimationPlayer(PetCanvas, _currentCharacter.RootDirectory);
+                _skeletalPlayer.StartIdle();
+                return true;
+            }
+            catch
+            {
+                _skeletalPlayer?.Dispose();
+                _skeletalPlayer = null;
+                return false;
+            }
+        }
+
+        PetCanvas.Visibility = Visibility.Collapsed;
+        PetImage.Visibility = Visibility.Visible;
+        _player = new FrameAnimationPlayer(PetImage);
+        return PlayDefaultAnimation();
+    }
+
     private bool PlayAnimation(string name, Action? completed = null)
     {
-        if (_currentCharacter is null || _player is null || !_currentCharacter.TryGetAnimation(name, out var clip))
+        if (_currentCharacter is null) return false;
+        if (_skeletalPlayer is not null)
+        {
+            if (string.Equals(name, "idle", StringComparison.OrdinalIgnoreCase))
+            {
+                _skeletalPlayer.StartIdle();
+                return true;
+            }
+            if (string.Equals(name, "blink", StringComparison.OrdinalIgnoreCase))
+            {
+                _skeletalPlayer.Blink();
+                return true;
+            }
+            return false;
+        }
+
+        if (_player is null || !_currentCharacter.TryGetAnimation(name, out var clip))
             return false;
         return _player.Play(clip, _currentCharacter.RootDirectory, completed);
     }
@@ -172,8 +230,8 @@ public partial class MainWindow : Window
         _oneShot = false;
         Title = $"Lotus Desktop Pet · {character.DisplayName}";
         _tray.Text = $"Lotus Pet · {character.DisplayName}";
-        if (!PlayDefaultAnimation())
-            Speak($"{character.DisplayName}的默认动画素材尚未准备好。", 4);
+        if (!LoadCharacterRenderer())
+            Speak($"{character.DisplayName}的角色素材尚未准备好。", 4);
         else
             Speak($"你好！我是{character.DisplayName}。", 3);
         SaveSettings();
@@ -187,7 +245,13 @@ public partial class MainWindow : Window
 
     private void PlayBlink()
     {
-        if (_oneShot || _player is null) return;
+        if (_oneShot) return;
+        if (_skeletalPlayer is not null)
+        {
+            _skeletalPlayer.Blink();
+            return;
+        }
+        if (_player is null) return;
         if (!PlayAnimation("blink", () => { _oneShot = false; PlayDefaultAnimation(); }))
         {
             var transform = new ScaleTransform(1, 1);
@@ -212,38 +276,54 @@ public partial class MainWindow : Window
         if (e.ClickCount > 1)
         {
             _dragCandidate = false;
+            _dragged = false;
             Speak("有什么想和我聊的吗？", 4);
+            e.Handled = true;
+            return;
         }
-        else
-        {
-            _dragCandidate = true;
-            _dragStart = e.GetPosition(this);
-        }
-        PetImage.CaptureMouse();
+
+        _dragCandidate = true;
+        _dragged = false;
+        _dragStartScreen = PointToScreen(e.GetPosition(this));
+        _windowStart = new WpfPoint(Left, Top);
+        _dragSurface = sender as UIElement;
+        _dragSurface?.CaptureMouse();
         e.Handled = true;
     }
 
     private void Pet_MouseMove(object sender, WpfMouseEventArgs e)
     {
         if (!_dragCandidate || e.LeftButton != MouseButtonState.Pressed) return;
-        var current = e.GetPosition(this);
-        if (Math.Abs(current.X - _dragStart.X) < 5 && Math.Abs(current.Y - _dragStart.Y) < 5) return;
-        _dragCandidate = false;
-        try { DragMove(); } catch (InvalidOperationException) { }
-        if (PetImage.IsMouseCaptured) PetImage.ReleaseMouseCapture();
+
+        var currentScreen = PointToScreen(e.GetPosition(this));
+        var dx = currentScreen.X - _dragStartScreen.X;
+        var dy = currentScreen.Y - _dragStartScreen.Y;
+        if (!_dragged && Math.Abs(dx) < 3 && Math.Abs(dy) < 3) return;
+
+        _dragged = true;
+        // Move the transparent top-level window directly. This avoids DragMove()
+        // fighting with the Image's mouse capture and makes dragging reliable.
+        Left = _windowStart.X + dx;
+        Top = _windowStart.Y + dy;
     }
 
     private void Pet_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (_dragCandidate) Pat();
+        var wasClick = _dragCandidate && !_dragged;
         _dragCandidate = false;
-        if (PetImage.IsMouseCaptured) PetImage.ReleaseMouseCapture();
+        if (_dragSurface?.IsMouseCaptured == true) _dragSurface.ReleaseMouseCapture();
+        _dragSurface = null;
+
+        if (wasClick) Pat();
+        else if (_dragged) SaveSettings();
+
+        _dragged = false;
         e.Handled = true;
     }
 
     private void Window_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource == PetImage) return;
+        if (e.OriginalSource == PetImage || e.OriginalSource == PetCanvas) return;
         if (ContextMenu is not null) ContextMenu.IsOpen = true;
         e.Handled = true;
     }
@@ -260,12 +340,19 @@ public partial class MainWindow : Window
         var replies = new[] { "嗯？是在叫我吗？", "好舒服……", "我也很喜欢你！", "✦ 感受到你的心意了。" };
         Speak(_patCount % 5 == 0 ? "嘿嘿……你今天已经摸了我好多次啦！" : replies[_random.Next(replies.Length)], 4);
 
-        var transform = new ScaleTransform(1, 1);
-        PetImage.RenderTransform = transform;
-        transform.BeginAnimation(ScaleTransform.ScaleYProperty,
-            new DoubleAnimation(1, 0.95, TimeSpan.FromMilliseconds(150))
-            { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2), EasingFunction = new SineEase() });
-        PlayBlink();
+        if (_skeletalPlayer is not null)
+        {
+            _skeletalPlayer.Pat();
+        }
+        else
+        {
+            var transform = new ScaleTransform(1, 1);
+            PetImage.RenderTransform = transform;
+            transform.BeginAnimation(ScaleTransform.ScaleYProperty,
+                new DoubleAnimation(1, 0.95, TimeSpan.FromMilliseconds(150))
+                { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2), EasingFunction = new SineEase() });
+            PlayBlink();
+        }
     }
 
     private void Speak(string message, int seconds)
@@ -294,12 +381,12 @@ public partial class MainWindow : Window
             Title = "桌面宠物 · 显示大小", Owner = this, Width = 380, Height = 210,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, WindowStyle = WindowStyle.ToolWindow,
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true,
-            Background = new SolidColorBrush(Color.FromRgb(250, 247, 255))
+            Background = new SolidColorBrush(WpfColor.FromRgb(250, 247, 255))
         };
-        var panel = new StackPanel { Margin = new Thickness(18, 14, 18, 12) };
-        var label = new TextBlock { Text = $"调整显示大小：{(int)(original * 100)}%", FontSize = 14, FontWeight = FontWeights.SemiBold };
+        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(18, 14, 18, 12) };
+        var label = new System.Windows.Controls.TextBlock { Text = $"调整显示大小：{(int)(original * 100)}%", FontSize = 14, FontWeight = FontWeights.SemiBold };
         panel.Children.Add(label);
-        var slider = new Slider
+        var slider = new WpfSlider
         {
             Minimum = MinScale, Maximum = MaxScale, Value = original, TickFrequency = 0.05,
             IsSnapToTickEnabled = true, Margin = new Thickness(0, 20, 0, 20)
@@ -311,7 +398,7 @@ public partial class MainWindow : Window
             label.Text = $"调整显示大小：{(int)(value * 100)}%";
         };
         panel.Children.Add(slider);
-        var buttons = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
         var reset = new System.Windows.Controls.Button { Content = "恢复默认", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(9, 5, 9, 5) };
         reset.Click += (_, _) => slider.Value = DefaultScale;
         var cancel = new System.Windows.Controls.Button { Content = "取消", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 5, 12, 5), IsCancel = true };
@@ -338,7 +425,7 @@ public partial class MainWindow : Window
         try { _settingsService.Save(_settings); }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"设置保存失败：{ex.Message}", "Lotus Desktop Pet", MessageBoxButton.OK, MessageBoxImage.Warning);
+            WpfMessageBox.Show(this, $"设置保存失败：{ex.Message}", "Lotus Desktop Pet", WpfMessageBoxButton.OK, WpfMessageBoxImage.Warning);
         }
     }
 

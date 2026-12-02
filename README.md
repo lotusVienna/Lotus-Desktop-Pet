@@ -13,10 +13,10 @@
 
 ## Current capabilities in this source package
 
-- Borderless transparent WPF desktop window with PNG frame playback.
+- Borderless transparent WPF desktop window with a replaceable character renderer (skeletal layers or PNG frame fallback).
 - Character-pack discovery from `Assets/Characters/*/character.json`.
 - Character switching from the context menu and system tray.
-- Yunara 12-frame Idle test sequence at 8 FPS.
+- Yunara's first high-resolution 2D chibi model, rendered from independently transformable body/head layers with a smooth 30 FPS breathing-and-sway idle loop.
 - Scale control (40%–160%), drag movement and saved position/settings.
 - Click interaction, speech bubble, system tray hide/show and exit.
 - Explicit GitHub Releases update check, configured for `lotusVienna/lotus-desktop-pet`.
@@ -24,7 +24,7 @@
 
 ## Add or replace a character
 
-Create `Assets/Characters/<id>/character.json` and place the referenced PNG sequences under that character's folder. The `id` must match the directory name. Restart the app; the catalog discovers the new character automatically. Yunara is not hard-coded as the only supported character.
+Create `Assets/Characters/<id>/character.json` and place the referenced assets under that character's folder. For frame animation use PNG sequences; for the skeletal renderer provide `rig.json` and same-canvas transparent PNG layers. The `id` must match the directory name. Restart the app; the catalog discovers the new character automatically. Yunara is not hard-coded as the only supported character.
 
 Example layout:
 
@@ -52,4 +52,4 @@ Output: `publish\win-x64`. Keep the EXE, DLLs, runtime files and `Assets` folder
 
 ## Current limitations
 
-Only the Yunara Idle test sequence is included. Dedicated Blink, Walk, Run, Sit, Sleep, emotion and touch sequences are not yet produced. The AI contracts are not a working AI feature. This package has not been compiled in the current authoring environment; the first Windows GitHub Actions run is required for compile verification.
+The first Yunara skeletal pass currently has two independently moving layers (body and head); hair, braids, arms, clothing and facial features are not yet individually rigged. Walk, Run, Sit, Sleep and emotion actions remain future work. The AI contracts are not a working AI feature. This package has not been compiled in the current authoring environment; the first Windows GitHub Actions run is required for compile verification.

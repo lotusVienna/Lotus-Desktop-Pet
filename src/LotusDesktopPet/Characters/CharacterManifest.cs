@@ -5,6 +5,8 @@ public sealed class CharacterManifest
     public string Id { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string DefaultAnimation { get; set; } = "idle";
+    public string RenderMode { get; set; } = "frames";
+    public string? RigFile { get; set; }
     public Dictionary<string, AnimationManifest> Animations { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 

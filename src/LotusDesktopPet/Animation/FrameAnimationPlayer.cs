@@ -1,30 +1,32 @@
-using WpfImage = System.Windows.Controls.Image;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 
 namespace LotusDesktopPet.Animation;
 
-/// <summary>Character-agnostic WPF PNG sequence player with deterministic manifest ordering.</summary>
+/// <summary>
+/// Character-agnostic PNG sequence player synchronized to WPF's render loop.
+/// Frames are decoded once and frozen so playback does not perform disk I/O.
+/// </summary>
 public sealed class FrameAnimationPlayer : IDisposable
 {
-    private readonly WpfImage _target;
-    private readonly DispatcherTimer _timer;
+    private readonly System.Windows.Controls.Image _target;
     private readonly Dictionary<string, BitmapImage[]> _cache = new(StringComparer.OrdinalIgnoreCase);
     private BitmapImage[] _frames = [];
     private bool _loop;
     private Action? _completed;
     private int _index;
     private bool _disposed;
+    private TimeSpan _frameInterval = TimeSpan.FromMilliseconds(100);
+    private TimeSpan _lastFrameTime;
+    private bool _renderSubscribed;
 
-    public FrameAnimationPlayer(WpfImage target)
-    {
-        _target = target;
-        _timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(125) };
-        _timer.Tick += OnTick;
-    }
+    public FrameAnimationPlayer(System.Windows.Controls.Image target) => _target = target;
 
     public string? CurrentAnimation { get; private set; }
-    public bool IsPlaying => _timer.IsEnabled;
+    public bool IsPlaying => _renderSubscribed;
 
     public bool Play(AnimationClip clip, string characterRoot, Action? completed = null)
     {
@@ -47,40 +49,59 @@ public sealed class FrameAnimationPlayer : IDisposable
             _cache[cacheKey] = frames;
         }
 
+        Stop();
         _frames = frames;
         _index = 0;
         _loop = clip.Loop;
         _completed = completed;
         CurrentAnimation = clip.Name;
-        _timer.Interval = TimeSpan.FromMilliseconds(1000d / Math.Clamp(clip.FramesPerSecond, 1, 60));
+        _frameInterval = TimeSpan.FromSeconds(1d / Math.Clamp(clip.FramesPerSecond, 1, 60));
+        _lastFrameTime = Stopwatch.GetElapsedTime(0);
         _target.Source = _frames[0];
-        _timer.Start();
+        CompositionTarget.Rendering += OnRendering;
+        _renderSubscribed = true;
         return true;
     }
 
     public void Stop()
     {
-        _timer.Stop();
+        if (_renderSubscribed)
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            _renderSubscribed = false;
+        }
         _completed = null;
     }
 
-    private void OnTick(object? sender, EventArgs e)
+    private void OnRendering(object? sender, EventArgs e)
     {
-        if (_frames.Length == 0) return;
-        _index++;
-        if (_index >= _frames.Length)
+        if (_frames.Length == 0 || !_renderSubscribed) return;
+
+        var now = Stopwatch.GetElapsedTime(0);
+        var elapsed = now - _lastFrameTime;
+        if (elapsed < _frameInterval) return;
+
+        // Advance by the number of elapsed frame intervals to avoid accumulating timer drift.
+        var steps = Math.Max(1, (int)(elapsed.Ticks / _frameInterval.Ticks));
+        _lastFrameTime += TimeSpan.FromTicks(_frameInterval.Ticks * steps);
+
+        var next = _index + steps;
+        if (next >= _frames.Length)
         {
-            if (_loop) _index = 0;
+            if (_loop)
+                next %= _frames.Length;
             else
             {
-                _timer.Stop();
                 _index = _frames.Length - 1;
+                _target.Source = _frames[_index];
                 var callback = _completed;
-                _completed = null;
+                Stop();
                 callback?.Invoke();
                 return;
             }
         }
+
+        _index = next;
         _target.Source = _frames[_index];
     }
 
@@ -107,9 +128,7 @@ public sealed class FrameAnimationPlayer : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        _timer.Stop();
-        _timer.Tick -= OnTick;
-        _completed = null;
+        Stop();
         _cache.Clear();
         _frames = [];
         _target.Source = null;

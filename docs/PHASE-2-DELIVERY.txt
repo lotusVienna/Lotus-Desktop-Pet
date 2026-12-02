@@ -1,0 +1,7 @@
+Lotus Desktop Pet — Yunara 2D Skeletal Phase 2
+
+This package adds the approved pure-2D character design reference, a normalized bone hierarchy blueprint, layer ordering, joint constraints, and idle-animation timing specification.
+
+The rig blueprint is not yet connected to runtime. The current character design image is a reference sheet, not a set of independently exported transparent parts. Do not expect this package alone to change the running pet's appearance or animation.
+
+Next required art deliverable: separate transparent PNG layers aligned to one shared 1024x1024 canvas, following docs/YUNARA-RIGGING-PHASE-2.md.

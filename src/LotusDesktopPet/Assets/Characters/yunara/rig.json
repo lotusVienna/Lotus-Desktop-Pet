@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 2,
+  "characterId": "yunara",
+  "renderMode": "2d-skeletal",
+  "canvas": {
+    "width": 1024,
+    "height": 1024
+  },
+  "bones": [
+    {
+      "id": "root",
+      "parent": null,
+      "pivot": [
+        0.5,
+        0.94
+      ]
+    },
+    {
+      "id": "body",
+      "parent": "root",
+      "pivot": [
+        0.5,
+        0.7
+      ],
+      "role": "breath-and-sway"
+    },
+    {
+      "id": "head",
+      "parent": "body",
+      "pivot": [
+        0.5,
+        0.37
+      ],
+      "role": "counter-rotation"
+    }
+  ],
+  "layers": [
+    {
+      "id": "body",
+      "bone": "body",
+      "file": "layers/body.png",
+      "z": 0,
+      "pivot": [
+        0.5,
+        0.68
+      ]
+    },
+    {
+      "id": "head",
+      "bone": "head",
+      "file": "layers/head.png",
+      "z": 1,
+      "pivot": [
+        0.5,
+        0.38
+      ]
+    }
+  ],
+  "animations": {
+    "idle": {
+      "fps": 30,
+      "loop": true,
+      "durationSeconds": 4.4,
+      "tracks": {
+        "body": {
+          "rotationDegrees": 2.0,
+          "verticalPixels": 2.2,
+          "scaleY": 0.012
+        },
+        "head": {
+          "rotationDegrees": 0.7,
+          "verticalPixels": 0.8,
+          "scaleY": 0.004
+        }
+      }
+    },
+    "blink": {
+      "durationSeconds": 0.22,
+      "tracks": {
+        "head": {
+          "scaleY": 0.94
+        }
+      }
+    }
+  }
+}
