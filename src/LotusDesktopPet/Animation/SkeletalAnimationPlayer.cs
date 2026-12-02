@@ -104,7 +104,7 @@ public sealed class SkeletalAnimationPlayer : IDisposable
             Width = 382,
             Height = 382,
             Stretch = System.Windows.Media.Stretch.Fill,
-            RenderTransformOrigin = new Point(pivotX, pivotY),
+            RenderTransformOrigin = new System.Windows.Point(pivotX, pivotY),
             RenderTransform = new TransformGroup
             {
                 Children = new TransformCollection { scale, rotate, translate }
