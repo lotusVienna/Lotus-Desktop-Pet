@@ -53,3 +53,8 @@ Output: `publish\win-x64`. Keep the EXE, DLLs, runtime files and `Assets` folder
 ## Current limitations
 
 The first Yunara skeletal pass currently has two independently moving layers (body and head); hair, braids, arms, clothing and facial features are not yet individually rigged. Walk, Run, Sit, Sleep and emotion actions remain future work. The AI contracts are not a working AI feature. This package has not been compiled in the current authoring environment; the first Windows GitHub Actions run is required for compile verification.
+
+
+## Phase 2 — idle motion upgrade
+
+Yunara now uses layered breathing and sway, spring-based head/weight response, randomized idle gestures, and autonomous blinking. See [Phase 2 implementation notes](docs/PHASE-2-IMPLEMENTATION.md). The current artwork remains a two-layer rig; individual hair, braids, limbs, clothing and facial layers require a separate transparent-art pass.

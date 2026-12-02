@@ -33,3 +33,10 @@
 - Added the approved Yunara character design reference.
 ### Notes
 - This is a rigging-preparation milestone, not yet a runtime skeletal animation release. Independent transparent layer artwork and the WPF rig renderer remain the next implementation steps.
+
+## 0.3.0 — Phase 2 idle motion
+
+- Added spring-based secondary motion, subtle weight shifts and autonomous randomized blinking for Yunara's current two-layer 2D rig.
+- Added render-delta integration and configurable motion values in `rig.json`.
+- Prevented the legacy idle timer from issuing duplicate blinks for skeletal characters.
+- Documented the remaining requirement for individually separated character-art layers.

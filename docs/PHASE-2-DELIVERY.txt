@@ -1,7 +1,12 @@
 Lotus Desktop Pet — Yunara 2D Skeletal Phase 2
 
-This package adds the approved pure-2D character design reference, a normalized bone hierarchy blueprint, layer ordering, joint constraints, and idle-animation timing specification.
+This package upgrades the existing two-layer skeletal runtime with:
+- layered idle breathing, sway and bob;
+- damped spring response for head tilt, weight shift and pat reaction;
+- randomized autonomous blinking and occasional double blinks;
+- randomized idle head/weight gestures;
+- render-delta integration and rig.json tuning values.
 
-The rig blueprint is not yet connected to runtime. The current character design image is a reference sheet, not a set of independently exported transparent parts. Do not expect this package alone to change the running pet's appearance or animation.
+The current artwork still contains only head.png and body.png as independently movable parts. The full-character idle PNGs are pose images, not separately rigged body parts. Individual hair, braid, arm, clothing, eye and tassel bones require clean transparent artwork layers aligned to the shared 1024x1024 canvas. See docs/PHASE-2-IMPLEMENTATION.md.
 
-Next required art deliverable: separate transparent PNG layers aligned to one shared 1024x1024 canvas, following docs/YUNARA-RIGGING-PHASE-2.md.
+Build verification must be completed by the Windows GitHub Actions workflow. This package was prepared in a Linux workspace without the .NET SDK, so no local Windows-targeted build is claimed.

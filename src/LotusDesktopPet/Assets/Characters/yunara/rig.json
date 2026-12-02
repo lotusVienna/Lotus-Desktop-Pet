@@ -60,17 +60,17 @@
     "idle": {
       "fps": 30,
       "loop": true,
-      "durationSeconds": 4.4,
+      "durationSeconds": 5.8,
       "tracks": {
         "body": {
-          "rotationDegrees": 2.0,
-          "verticalPixels": 2.2,
-          "scaleY": 0.012
+          "rotationDegrees": 0.72,
+          "verticalPixels": 1.35,
+          "scaleY": 0.006
         },
         "head": {
-          "rotationDegrees": 0.7,
-          "verticalPixels": 0.8,
-          "scaleY": 0.004
+          "rotationDegrees": 0.34,
+          "verticalPixels": 0.55,
+          "scaleY": 0.002
         }
       }
     },
@@ -82,5 +82,19 @@
         }
       }
     }
+  },
+  "secondaryMotion": {
+    "headGestureDegrees": 2.2,
+    "weightShiftPixels": 1.35,
+    "springStiffness": 34,
+    "springDamping": 9.5,
+    "blinkIntervalSeconds": [
+      2.8,
+      5.5
+    ],
+    "gestureIntervalSeconds": [
+      5.5,
+      11.0
+    ]
   }
 }

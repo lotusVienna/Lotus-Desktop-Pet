@@ -267,7 +267,9 @@ public partial class MainWindow : Window
     private void IdleTick()
     {
         if (!IsVisible || _oneShot || _currentCharacter is null) return;
-        if (_random.Next(3) == 0) PlayBlink();
+        // The skeletal renderer owns its own natural blink schedule. Keep the
+        // timer-based blink only for legacy frame-animation character packs.
+        if (_skeletalPlayer is null && _random.Next(3) == 0) PlayBlink();
         if (_random.Next(5) == 0) Speak(IdleWords[_random.Next(IdleWords.Length)], 3);
     }
 
